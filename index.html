@@ -878,9 +878,30 @@
         <div class="box" style="border-left:4px solid var(--gold);">
           <div class="box-head"><h2>🚚 কুরিয়ার সংযোগ</h2></div>
           <p style="color:var(--muted);font-size:14px;line-height:1.7;">
-            কুরিয়ার বুকিং ও ট্র্যাকিং চালু করতে সংশ্লিষ্ট কুরিয়ারের অনুমোদিত Merchant API Credentials প্রয়োজন হবে।
-            API সংযোগ না হওয়া পর্যন্ত এখানে কোনো বুকিংকে সফল দেখানো হবে না।
+            ম্যানুয়াল অর্ডার পরিচালনা সবসময় চালু থাকবে। কুরিয়ারের API যুক্ত হলে এখান থেকে কুরিয়ার নির্বাচন করে সরাসরি বুকিং পাঠানো এবং ট্র্যাকিং আপডেট নেওয়া যাবে।
+            API সংযোগ না হওয়া পর্যন্ত কোনো বুকিং সফল দেখানো হবে না।
           </p>
+          <div class="form-grid" style="margin-top:16px;">
+            <div class="fg full"><label>অর্ডার পরিচালনার পদ্ধতি</label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <span class="badge" style="background:#dcfce7;color:#166534;padding:9px 12px;border-radius:8px;">✓ ম্যানুয়াল স্ট্যাটাস পরিবর্তন — চালু</span>
+                <span class="badge" style="background:#fef3c7;color:#92400e;padding:9px 12px;border-radius:8px;">API বুকিং — সংযোগের অপেক্ষায়</span>
+              </div>
+              <small style="color:var(--muted);">অর্ডার তালিকা থেকে নতুন, কনফার্মড, শিপড, ডেলিভারড ও বাতিল স্ট্যাটাস আপনি নিজেই পরিবর্তন করতে পারবেন।</small>
+            </div>
+            <div class="fg full"><label>ভবিষ্যতে API সংযোগের জন্য কুরিয়ার নির্বাচন</label>
+              <select id="courierProvider">
+                <option value="pathao">Pathao Courier</option>
+                <option value="steadfast">Steadfast Courier</option>
+                <option value="redx">REDX</option>
+                <option value="paperfly">Paperfly</option>
+              </select>
+              <small style="color:var(--muted);">এই তালিকাটি প্রস্তুত রাখা হয়েছে। সংশ্লিষ্ট Merchant API Credentials ও নিরাপদ সার্ভার সংযোগ যোগ না করা পর্যন্ত বুকিং পাঠানো হবে না।</small>
+            </div>
+            <div class="fg full">
+              <button type="button" class="btn-save" disabled title="কুরিয়ার API সংযোগের পর চালু হবে" style="width:max-content;opacity:.55;cursor:not-allowed;">🚚 নির্বাচিত কুরিয়ারে অর্ডার পাঠান (API সংযোগের পর)</button>
+            </div>
+          </div>
         </div>
 
         <div class="box">
