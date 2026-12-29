@@ -325,6 +325,13 @@
     .preview-img { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
     .form-btns { display: flex; gap: 10px; margin-top: 14px; }
     .btn-save { background: var(--dark-green); color: #fff; padding: 11px 20px; border-radius: 10px; font-weight: 700; }
+    /* Courier action stays inside its card on narrow screens. */
+    .courier-send-wrap { width: 100%; min-width: 0; }
+    .courier-send-btn {
+      display: block; width: 100%; max-width: 100%; min-width: 0;
+      white-space: normal; overflow-wrap: anywhere; word-break: normal;
+      text-align: center; line-height: 1.45; padding: 12px 14px;
+    }
     .btn-cancel { background: var(--bg); color: var(--ink); padding: 11px 18px; border-radius: 10px; font-weight: 600; }
 
     /* Item Cards */
@@ -540,7 +547,9 @@
       .tools input { min-width: 0; flex: 1 1 140px; width: 100%; min-height: 40px; }
       .tools button, .btn-sm { min-height: 40px; }
       .form-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+      .fg, .fg.full, .courier-send-wrap { min-width: 0; width: 100%; }
       .fg.full { grid-column: auto; }
+      .courier-send-btn { width: 100%; max-width: 100%; padding: 11px 12px; font-size: 14px; }
       .fg input, .fg select, .fg textarea { width: 100%; min-height: 42px; font-size: 16px; }
       .upload-row { align-items: stretch; }
       .upload-row input[type="text"], .upload-row textarea { min-width: 0; width: 100%; }
@@ -662,6 +671,7 @@
             <table>
               <thead>
                 <tr>
+                  <th>নির্বাচন</th>
                   <th>অর্ডার আইডি</th>
                   <th>কাস্টমার ও ঠিকানা</th>
                   <th>পণ্যের বিবরণ</th>
@@ -671,7 +681,7 @@
                 </tr>
               </thead>
               <tbody id="ordersBody">
-                <tr><td colspan="6" style="text-align:center;padding:24px;">অর্ডার লোড হচ্ছে...</td></tr>
+                <tr><td colspan="7" style="text-align:center;padding:24px;">অর্ডার লোড হচ্ছে...</td></tr>
               </tbody>
             </table>
           </div>
@@ -898,8 +908,10 @@
               </select>
               <small style="color:var(--muted);">এই তালিকাটি প্রস্তুত রাখা হয়েছে। সংশ্লিষ্ট Merchant API Credentials ও নিরাপদ সার্ভার সংযোগ যোগ না করা পর্যন্ত বুকিং পাঠানো হবে না।</small>
             </div>
-            <div class="fg full">
-              <button type="button" class="btn-save" disabled title="কুরিয়ার API সংযোগের পর চালু হবে" style="width:max-content;opacity:.55;cursor:not-allowed;">🚚 নির্বাচিত কুরিয়ারে অর্ডার পাঠান (API সংযোগের পর)</button>
+            <div class="fg full courier-send-wrap">
+              <button type="button" class="btn-save courier-send-btn" disabled title="কুরিয়ার API সংযোগের পর চালু হবে" style="opacity:.55;cursor:not-allowed;">🚚 নির্বাচিত অর্ডার কুরিয়ারে পাঠান (API সংযোগের পর)</button>
+              <small id="courierSelectedCount" style="display:block;margin-top:7px;color:var(--dark-green);font-weight:700;">নির্বাচিত অর্ডার: ০টি</small>
+              <small style="display:block;margin-top:7px;color:var(--muted);">API যুক্ত হলে অর্ডার তালিকা থেকে বাছাই করা নতুন/কনফার্মড অর্ডারগুলোই পাঠানো হবে; সব অর্ডার একসঙ্গে স্বয়ংক্রিয়ভাবে পাঠানো হবে না। পাঠানোর আগে নিশ্চিতকরণ দেখানো হবে।</small>
             </div>
           </div>
         </div>
@@ -971,6 +983,8 @@
     let cachedProducts = {};
     let currentFilter = 'ALL';
     let selectedCustomerKey = '';
+    // কুরিয়ারে পাঠানোর জন্য অ্যাডমিন নিজে টিক দিয়ে অর্ডার নির্বাচন করবেন।
+    const selectedCourierOrderIds = new Set();
     let currentSiteUrl = localStorage.getItem('khatighor_site_url') || '';
 
     function applySiteLink(url) {
@@ -1125,7 +1139,7 @@
         renderCustomers();
       }).catch(err => {
         console.error(err);
-        $('ordersBody').innerHTML = '<tr><td colspan="6" style="color:red;text-align:center;">অর্ডার লোড করতে সমস্যা হয়েছে।</td></tr>';
+        $('ordersBody').innerHTML = '<tr><td colspan="7" style="color:red;text-align:center;">অর্ডার লোড করতে সমস্যা হয়েছে।</td></tr>';
       });
     }
 
@@ -1177,7 +1191,7 @@
       });
 
       if (!filtered.length) {
-        $('ordersBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">কোনো অর্ডার পাওয়া যায়নি।</td></tr>';
+        $('ordersBody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted);">কোনো অর্ডার পাওয়া যায়নি।</td></tr>';
         return;
       }
 
@@ -1188,6 +1202,9 @@
         const waMsg = encodeURIComponent(`আসসালামু আলাইকুম ${o.name || ''}, খাঁটিঘর থেকে আপনার অর্ডার (#${o.orderId || o.docId.slice(0,6)}) সম্পর্কে যোগাযোগ করছি। মোট বিল: ৳${o.total || 0}।`);
         return `
           <tr>
+            <td style="text-align:center;">
+              <input type="checkbox" class="courier-order-check" aria-label="এই অর্ডার কুরিয়ারের জন্য নির্বাচন করুন" data-id="${esc(o.docId)}" ${selectedCourierOrderIds.has(o.docId) ? 'checked' : ''} ${(['নতুন','কনফার্মড'].includes(st) ? '' : 'disabled title="শুধু নতুন বা কনফার্মড অর্ডার নির্বাচন করা যাবে"')} onchange="toggleCourierOrder(this.dataset.id, this.checked)" />
+            </td>
             <td>
               <b>#${esc(o.orderId || o.docId.slice(0,6))}</b><br/>
               <small style="color:var(--muted)">${esc(dt)}</small>
@@ -1219,6 +1236,38 @@
           </tr>
         `;
       }).join('');
+      updateCourierSelectionCount();
+    }
+
+    function toggleCourierOrder(docId, checked) {
+      const order = allOrders.find(o => o.docId === docId);
+      if (!order || !['নতুন','কনফার্মড'].includes(order.status || 'নতুন')) {
+        selectedCourierOrderIds.delete(docId);
+      } else if (checked) {
+        selectedCourierOrderIds.add(docId);
+      } else {
+        selectedCourierOrderIds.delete(docId);
+      }
+      updateCourierSelectionCount();
+    }
+
+    function updateCourierSelectionCount() {
+      // কেবল বর্তমানে থাকা এবং পাঠানোর উপযোগী অর্ডার গণনা করা হয়।
+      const valid = [...selectedCourierOrderIds].filter(id => {
+        const o = allOrders.find(x => x.docId === id);
+        return o && ['নতুন','কনফার্মড'].includes(o.status || 'নতুন');
+      });
+      selectedCourierOrderIds.clear();
+      valid.forEach(id => selectedCourierOrderIds.add(id));
+      const el = $('courierSelectedCount');
+      if (el) el.textContent = `নির্বাচিত অর্ডার: ${valid.length.toLocaleString('bn-BD')}টি`;
+    }
+
+    // API যুক্ত হওয়ার পর এই নির্বাচিত ID-গুলোকেই সার্ভার বুকিংয়ে পাঠাতে হবে।
+    // এখন API নেই, তাই কোনো বুকিং বা সফলতার ভুয়া বার্তা দেখানো হয় না।
+    function getSelectedCourierOrders() {
+      updateCourierSelectionCount();
+      return allOrders.filter(o => selectedCourierOrderIds.has(o.docId));
     }
 
     // কাস্টমার তালিকা: users/{uid} + orders.uid মিলিয়ে দেখানো হয়।
