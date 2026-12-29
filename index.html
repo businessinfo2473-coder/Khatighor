@@ -616,7 +616,7 @@
       <div class="nav-bar-wrap">
         <div class="nav-tabs" id="navTabs">
           <button type="button" class="tab-btn active" data-tab="ordersTab">🛒 অর্ডারসমূহ</button>
-          <button type="button" class="tab-btn" data-tab="customersTab">👥 কাস্টমার</button>
+          <button type="button" class="tab-btn" data-tab="customersTab">👥 কাস্টমারের তালিকা</button>
           <button type="button" class="tab-btn" data-tab="productsTab">📦 প্রোডাক্ট পোস্ট</button>
           <button type="button" class="tab-btn" data-tab="slidersTab">🖼 স্লাইডার ও ব্যানার</button>
           <button type="button" class="tab-btn" data-tab="categoriesTab">🏷 ক্যাটাগরি</button>
@@ -678,25 +678,27 @@
         </div>
       </section>
 
-      <!-- CUSTOMER DIRECTORY: derived from existing orders; no new order storage -->
+      <!-- CUSTOMER LIST: derived from existing orders; no duplicate customer/order storage -->
       <section id="customersTab" class="tab-sec hidden">
         <div class="box">
           <div class="box-head">
-            <h2>👥 কাস্টমার তালিকা</h2>
-            <div class="tools">
-              <button type="button" class="btn-sm" onclick="loadCustomers()">🔄 রিফ্রেশ</button>
-            </div>
+            <h2>👥 কাস্টমারের তালিকা</h2>
+            <div class="tools"><button type="button" class="btn-sm" onclick="loadCustomers();loadOrders()">🔄 রিফ্রেশ</button></div>
           </div>
-          <p style="color:var(--muted);font-size:13px;margin:0 0 12px;">বিদ্যমান অর্ডার থেকে কাস্টমারদের একত্রে দেখানো হচ্ছে। একই ফোন নম্বরের অর্ডার এক কাস্টমার হিসেবে গণনা করা হবে।</p>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 14px;">Google লগইন করা কাস্টমারদের users কালেকশন এবং তাদের বিদ্যমান orders রেকর্ড একসঙ্গে দেখানো হচ্ছে। এখানে স্ট্যাটাস বদলালে মূল অর্ডারেই আপডেট হবে।</p>
+          <div class="stats-grid" style="margin-bottom:16px;">
+            <div class="stat-card c-blue"><p>মোট কাস্টমার</p><h3 id="cusTotal">0</h3></div>
+            <div class="stat-card c-green"><p>পণ্য গ্রহণ করেছেন</p><h3 id="cusDelivered">0</h3></div>
+            <div class="stat-card c-orange"><p>অর্ডার বাতিল</p><h3 id="cusCancelled">0</h3></div>
+            <div class="stat-card c-yellow"><p>চলমান অর্ডার</p><h3 id="cusPending">0</h3></div>
+          </div>
           <div class="filter-row">
-            <div class="tools" style="width:100%;">
-              <input type="search" id="customerSearch" placeholder="নাম, ফোন, ইমেইল বা UID দিয়ে খুঁজুন..." oninput="renderCustomers()" style="width:min(100%,420px);" />
-            </div>
+            <div class="tools" style="width:100%;"><input type="text" id="customerSearch" placeholder="নাম, মোবাইল বা ইমেইল দিয়ে খুঁজুন..." oninput="renderCustomers()" style="width:100%;max-width:420px;" /></div>
           </div>
           <div class="table-wrap">
-            <table>
-              <thead><tr><th>কাস্টমার</th><th>যোগাযোগ</th><th>অর্ডার সংখ্যা</th><th>মোট কেনাকাটা</th><th>সর্বশেষ অর্ডার</th><th>অ্যাকশন</th></tr></thead>
-              <tbody id="customersBody"><tr><td colspan="6" style="text-align:center;padding:24px;">অর্ডারের তথ্য লোড হচ্ছে...</td></tr></tbody>
+            <table style="min-width:760px;">
+              <thead><tr><th>কাস্টমার</th><th>যোগাযোগ</th><th>মোট অর্ডার</th><th>গ্রহণ</th><th>বাতিল</th><th>চলমান</th><th>অ্যাকশন</th></tr></thead>
+              <tbody id="customersBody"><tr><td colspan="7" style="text-align:center;padding:24px;">কাস্টমার লোড হচ্ছে...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -943,9 +945,11 @@
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
     let allOrders = [];
+    let allCustomers = []; // Firebase users collection; read-only customer directory
     let allProductsList = [];
     let cachedProducts = {};
     let currentFilter = 'ALL';
+    let selectedCustomerKey = '';
     let currentSiteUrl = localStorage.getItem('khatighor_site_url') || '';
 
     function applySiteLink(url) {
@@ -1023,6 +1027,7 @@
 
     function initAdminData() {
       loadOrders();
+      loadCustomers();
       loadCategories();
       loadProducts();
       loadSliders();
@@ -1071,6 +1076,20 @@
       if (firstImg) $('pImgPrev').src = firstImg;
     }
 
+    // কাস্টমার প্রোফাইল: Blogger-এর বিদ্যমান users/{uid} ডকুমেন্ট থেকে পড়া হয়।
+    // এটি কাস্টমার লগইন বা অর্ডার ডেটা পরিবর্তন করে না।
+    function loadCustomers() {
+      db.collection('users').get().then(snap => {
+        allCustomers = [];
+        snap.forEach(doc => allCustomers.push({ ...doc.data(), uid: doc.id }));
+        renderCustomers();
+      }).catch(err => {
+        console.warn('users collection read failed:', err);
+        allCustomers = [];
+        renderCustomers();
+      });
+    }
+
     // ================= ১. অর্ডার ম্যানেজমেন্ট =================
     function loadOrders() {
       db.collection('orders').get().then(snap => {
@@ -1087,61 +1106,6 @@
         console.error(err);
         $('ordersBody').innerHTML = '<tr><td colspan="6" style="color:red;text-align:center;">অর্ডার লোড করতে সমস্যা হয়েছে।</td></tr>';
       });
-    }
-
-    // Customer view uses the existing orders collection only; it does not modify order records.
-    function customerKey(o) {
-      const phone = String(o.phone || '').replace(/\D/g, '');
-      const email = String(o.email || o.customerEmail || '').trim().toLowerCase();
-      const uid = String(o.uid || o.userId || o.customerUid || '').trim();
-      return phone ? 'phone:' + phone : (uid ? 'uid:' + uid : (email ? 'email:' + email : 'order:' + o.docId));
-    }
-
-    function getCustomerRows() {
-      const grouped = new Map();
-      allOrders.forEach(o => {
-        const key = customerKey(o);
-        if (!grouped.has(key)) grouped.set(key, { key, name: o.name || 'নাম পাওয়া যায়নি', phone: o.phone || '', email: o.email || o.customerEmail || '', uid: o.uid || o.userId || o.customerUid || '', address: o.address || '', orders: [], total: 0, latest: 0 });
-        const c = grouped.get(key);
-        c.orders.push(o);
-        c.total += Number(o.total || 0);
-        const ts = Number(o.createdAt?.seconds || 0);
-        if (ts > c.latest) c.latest = ts;
-        if ((!c.name || c.name === 'নাম পাওয়া যায়নি') && o.name) c.name = o.name;
-        if (!c.address && o.address) c.address = o.address;
-        if (!c.email && (o.email || o.customerEmail)) c.email = o.email || o.customerEmail;
-        if (!c.uid && (o.uid || o.userId || o.customerUid)) c.uid = o.uid || o.userId || o.customerUid;
-      });
-      return [...grouped.values()].sort((a,b) => b.latest-a.latest);
-    }
-
-    function renderCustomers() {
-      const body = $('customersBody');
-      if (!body) return;
-      const q = String($('customerSearch')?.value || '').trim().toLowerCase();
-      const customers = getCustomerRows().filter(c => [c.name,c.phone,c.email,c.uid,c.address].some(v => String(v || '').toLowerCase().includes(q)));
-      if (!customers.length) {
-        body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">${allOrders.length ? 'কোনো মিল পাওয়া যায়নি।' : 'এখনও কোনো অর্ডার নেই।'}</td></tr>`;
-        return;
-      }
-      body.innerHTML = customers.map(c => {
-        const latest = c.latest ? new Date(c.latest*1000).toLocaleString('bn-BD',{dateStyle:'medium',timeStyle:'short'}) : '—';
-        const phoneLink = c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : '—';
-        const email = c.email ? `<br><small>${esc(c.email)}</small>` : '';
-        const uid = c.uid ? `<br><small style="word-break:break-all;color:var(--muted);">UID: ${esc(c.uid)}</small>` : '';
-        const wa = formatPhoneWa(c.phone);
-        return `<tr><td><b>${esc(c.name)}</b><br><small>${esc(c.address || '')}</small></td><td>${phoneLink}${email}${uid}</td><td><b>${c.orders.length.toLocaleString('bn-BD')}</b></td><td><b style="color:var(--dark-green);">৳${c.total.toLocaleString('bn-BD')}</b></td><td>${esc(latest)}</td><td><button type="button" class="btn-sm" onclick="showCustomerOrders('${encodeURIComponent(c.key)}')">📋 অর্ডার দেখুন</button>${wa ? `<br><a class="btn-wa" target="_blank" href="https://wa.me/${wa}">WhatsApp</a>` : ''}</td></tr>`;
-      }).join('');
-    }
-
-    function loadCustomers() { renderCustomers(); }
-
-    function showCustomerOrders(encodedKey) {
-      const key = decodeURIComponent(encodedKey);
-      const c = getCustomerRows().find(x => x.key === key);
-      if (!c) return alert('কাস্টমারের অর্ডার পাওয়া যায়নি।');
-      const details = c.orders.map(o => `অর্ডার: #${o.orderId || o.docId.slice(0,6)} | স্ট্যাটাস: ${o.status || 'নতুন'} | মোট: ৳${Number(o.total||0).toLocaleString('bn-BD')}`).join('\n');
-      alert(`${c.name}\nফোন: ${c.phone || '—'}\nইমেইল: ${c.email || 'অর্ডারে নেই'}\n\n${details}`);
     }
 
     function updateStats() {
@@ -1178,15 +1142,17 @@
     }
 
     function renderOrders() {
+      if ($('orderSearch').value) selectedCustomerKey = '';
       const q = $('orderSearch').value.toLowerCase().trim();
       const filtered = allOrders.filter(o => {
         const st = o.status || 'নতুন';
         const matchSt = currentFilter === 'ALL' || st === currentFilter;
+        const matchCustomer = !selectedCustomerKey || getCustomerIdentity(o) === selectedCustomerKey;
         const matchQ = !q ||
           String(o.orderId || o.docId).toLowerCase().includes(q) ||
           String(o.phone || '').includes(q) ||
           String(o.name || '').toLowerCase().includes(q);
-        return matchSt && matchQ;
+        return matchSt && matchQ && matchCustomer;
       });
 
       if (!filtered.length) {
@@ -1232,6 +1198,78 @@
           </tr>
         `;
       }).join('');
+    }
+
+    // কাস্টমার তালিকা: users/{uid} + orders.uid মিলিয়ে দেখানো হয়।
+    // UID না থাকলে অতিথি অর্ডারকে আলাদা অর্ডার-ভিত্তিক রেকর্ড হিসেবে রাখা হয়।
+    function getCustomerIdentity(o) {
+      const uid = o.customerUid || o.userId || o.uid || o.customerId || '';
+      const email = o.email || o.customerEmail || '';
+      const phone = String(o.phone || o.mobile || '').replace(/\s+/g, '');
+      return uid ? 'uid:' + uid : email ? 'email:' + String(email).toLowerCase() : phone ? 'phone:' + phone : 'order:' + o.docId;
+    }
+
+    function renderCustomers() {
+      const groups = new Map();
+      // আগে Firebase users কালেকশনের সব লগইন করা কাস্টমার যোগ করি—অর্ডার না থাকলেও।
+      allCustomers.forEach(u => {
+        const key = 'uid:' + u.uid;
+        groups.set(key, { key, uid: u.uid, name: u.name || u.displayName || 'নাম পাওয়া যায়নি',
+          phone: u.phone || '', email: u.email || '', photoURL: u.photoURL || u.photoUrl || '', orders: [] });
+      });
+      // তারপর একই UID-এর বিদ্যমান অর্ডারগুলো যুক্ত করি।
+      allOrders.forEach(o => {
+        const key = getCustomerIdentity(o);
+        if (!groups.has(key)) groups.set(key, { key, uid: '', name: o.name || o.customerName || 'নাম পাওয়া যায়নি',
+          phone: o.phone || o.mobile || '', email: o.email || o.customerEmail || '', photoURL: '', orders: [] });
+        const c = groups.get(key);
+        c.orders.push(o);
+        if (!c.phone && (o.phone || o.mobile)) c.phone = o.phone || o.mobile;
+        if (!c.email && (o.email || o.customerEmail)) c.email = o.email || o.customerEmail;
+        if (!c.name || c.name === 'নাম পাওয়া যায়নি') c.name = o.name || o.customerName || c.name;
+      });
+      const customers = [...groups.values()].sort((a,b) => b.orders.length-a.orders.length);
+      const delivered = allOrders.filter(o => o.status === 'ডেলিভারড').length;
+      const cancelled = allOrders.filter(o => o.status === 'বাতিল').length;
+      const pending = allOrders.filter(o => !['ডেলিভারড','বাতিল'].includes(o.status || 'নতুন')).length;
+      $('cusTotal').textContent = customers.length;
+      $('cusDelivered').textContent = delivered;
+      $('cusCancelled').textContent = cancelled;
+      $('cusPending').textContent = pending;
+      const q = ($('customerSearch')?.value || '').trim().toLowerCase();
+      const filtered = customers.filter(c => [c.name,c.phone,c.email].some(v => String(v || '').toLowerCase().includes(q)));
+      if (!filtered.length) {
+        $('customersBody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted);">কোনো কাস্টমার পাওয়া যায়নি।</td></tr>';
+        return;
+      }
+      $('customersBody').innerHTML = filtered.map(c => {
+        const got = c.orders.filter(o => o.status === 'ডেলিভারড').length;
+        const cancelledCount = c.orders.filter(o => o.status === 'বাতিল').length;
+        const active = c.orders.length - got - cancelledCount;
+        const avatar = c.photoURL ? `<img src="${esc(c.photoURL)}" alt="" referrerpolicy="no-referrer" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;"/>` : '👤 ';
+        const safePhone = esc(c.phone);
+        return `<tr>
+          <td>${avatar}<b>${esc(c.name)}</b></td>
+          <td>${safePhone ? `📞 <a href="tel:${safePhone}">${safePhone}</a>` : '—'}${c.email ? `<br/><small>${esc(c.email)}</small>` : ''}</td>
+          <td><b>${c.orders.length}</b></td><td><span class="badge st-ডেলিভারড">${got}</span></td>
+          <td><span class="badge st-বাতিল">${cancelledCount}</span></td><td>${active}</td>
+          <td>${c.orders.length ? `<button type="button" class="btn-sm" data-key="${esc(c.key)}" onclick="viewCustomerOrders(this.dataset.key)">অর্ডার দেখুন</button>` : '<small>এখনো অর্ডার নেই</small>'}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function viewCustomerOrders(key) {
+      selectedCustomerKey = key;
+      const customer = allOrders.find(o => getCustomerIdentity(o) === key);
+      if (!customer) return;
+      document.querySelectorAll('#navTabs .tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-sec').forEach(sec => sec.classList.add('hidden'));
+      document.querySelector('#navTabs [data-tab="ordersTab"]').classList.add('active');
+      $('ordersTab').classList.remove('hidden');
+      $('orderSearch').value = '';
+      currentFilter = 'ALL';
+      document.querySelectorAll('#orderPills .pill').forEach(b => b.classList.toggle('active', b.dataset.st === 'ALL'));
+      renderOrders();
     }
 
     async function changeOrderStatus(docId, status) {
