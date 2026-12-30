@@ -1289,6 +1289,7 @@
       // আগে Firebase users কালেকশনের সব লগইন করা কাস্টমার যোগ করি—অর্ডার না থাকলেও।
       allCustomers.forEach(u => {
         if (u.uid === ADMIN_UID || (u.provider && !String(u.provider).includes('google'))) return;
+        if (!(u.name || u.displayName || u.email)) return; // নাম-ইমেইলহীন অসম্পূর্ণ রেকর্ড দেখাবে না
         const key = 'uid:' + u.uid;
         groups.set(key, { key, uid: u.uid, name: u.name || u.displayName || 'নাম পাওয়া যায়নি',
           phone: u.phone || '', email: u.email || '', photoURL: u.photoURL || u.photoUrl || '', orders: [] });
