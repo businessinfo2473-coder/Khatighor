@@ -596,7 +596,10 @@
       <p>অ্যাডমিন প্যানেল লগইন</p>
       <form id="loginForm">
         <input type="email" id="adminEmail" required placeholder="অ্যাডমিন ইমেইল" />
-        <input type="password" id="adminPass" required placeholder="পাসওয়ার্ড" />
+        <div style="position:relative;">
+          <input type="password" id="adminPass" autocapitalize="off" spellcheck="false" style="padding-right:52px;box-sizing:border-box;width:100%;" required placeholder="পাসওয়ার্ড" />
+          <button type="button" aria-label="পাসওয়ার্ড দেখান বা লুকান" onclick="const p=document.getElementById('adminPass'),show=p.type==='password';p.type=show?'text':'password';this.textContent=show?'🙈':'👁️'" style="position:absolute;right:4px;top:0;height:46px;width:44px;border:0;background:none;cursor:pointer;font-size:18px;">👁️</button>
+        </div>
         <button type="submit" class="btn-login" id="loginBtn">লগইন করুন</button>
       </form>
       <div id="loginErr"></div>
@@ -625,7 +628,7 @@
       <div class="nav-bar-wrap">
         <div class="nav-tabs" id="navTabs">
           <button type="button" class="tab-btn active" data-tab="ordersTab">🛒 অর্ডারসমূহ</button>
-          <button type="button" class="tab-btn" data-tab="customersTab">👥 কাস্টমারের তালিকা</button>
+          <button type="button" class="tab-btn" data-tab="customersTab">👥 লগইন কাস্টমার</button>
           <button type="button" class="tab-btn" data-tab="productsTab">📦 প্রোডাক্ট পোস্ট</button>
           <button type="button" class="tab-btn" data-tab="slidersTab">🖼 স্লাইডার ও ব্যানার</button>
           <button type="button" class="tab-btn" data-tab="categoriesTab">🏷 ক্যাটাগরি</button>
@@ -692,10 +695,10 @@
       <section id="customersTab" class="tab-sec hidden">
         <div class="box">
           <div class="box-head">
-            <h2>👥 কাস্টমারের তালিকা</h2>
+            <h2>👥 লগইন কাস্টমার</h2>
             <div class="tools"><button type="button" class="btn-sm" onclick="loadCustomers();loadOrders()">🔄 রিফ্রেশ</button></div>
           </div>
-          <p style="color:var(--muted);font-size:13px;margin:0 0 14px;">Google লগইন করা কাস্টমারদের users কালেকশন এবং তাদের বিদ্যমান orders রেকর্ড একসঙ্গে দেখানো হচ্ছে। এখানে স্ট্যাটাস বদলালে মূল অর্ডারেই আপডেট হবে।</p>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 14px;">শুধু Google দিয়ে লগইন করা কাস্টমারদের তথ্য। সব অর্ডার "অর্ডারসমূহ" অপশনে পাবেন।</p>
           <div class="stats-grid" style="margin-bottom:16px;">
             <div class="stat-card c-blue"><p>মোট কাস্টমার</p><h3 id="cusTotal">0</h3></div>
             <div class="stat-card c-green"><p>পণ্য গ্রহণ করেছেন</p><h3 id="cusDelivered">0</h3></div>
@@ -883,6 +886,14 @@
         </div>
       </section>
 
+      <!-- কুরিয়ার API সেটিং পেজ -->
+      <section id="courierPage" class="tab-sec hidden">
+        <div class="box">
+          <div class="box-head"><h2 id="courierTitle"></h2><div class="tools"><button type="button" class="btn-sm" onclick="closeCourier()">← ফিরে যান</button></div></div>
+          <form id="courierForm" class="form-grid" style="max-width:600px" autocomplete="off"></form>
+        </div>
+      </section>
+
       <!-- TAB 5: DELIVERY & SITE SETTINGS -->
       <section id="deliveryTab" class="tab-sec hidden">
         <div class="box" style="border-left:4px solid var(--gold);">
@@ -899,14 +910,8 @@
               </div>
               <small style="color:var(--muted);">অর্ডার তালিকা থেকে নতুন, কনফার্মড, শিপড, ডেলিভারড ও বাতিল স্ট্যাটাস আপনি নিজেই পরিবর্তন করতে পারবেন।</small>
             </div>
-            <div class="fg full"><label>ভবিষ্যতে API সংযোগের জন্য কুরিয়ার নির্বাচন</label>
-              <select id="courierProvider">
-                <option value="pathao">Pathao Courier</option>
-                <option value="steadfast">Steadfast Courier</option>
-                <option value="redx">REDX</option>
-                <option value="paperfly">Paperfly</option>
-              </select>
-              <small style="color:var(--muted);">এই তালিকাটি প্রস্তুত রাখা হয়েছে। সংশ্লিষ্ট Merchant API Credentials ও নিরাপদ সার্ভার সংযোগ যোগ না করা পর্যন্ত বুকিং পাঠানো হবে না।</small>
+            <div class="fg full"><label>কুরিয়ার সিলেক্ট করে সেটিং খুলুন</label>
+              <div id="courierList" style="display:flex;gap:10px;flex-wrap:wrap;"></div>
             </div>
             <div class="fg full courier-send-wrap">
               <button type="button" class="btn-save courier-send-btn" disabled title="কুরিয়ার API সংযোগের পর চালু হবে" style="opacity:.55;cursor:not-allowed;">🚚 নির্বাচিত অর্ডার কুরিয়ারে পাঠান (API সংযোগের পর)</button>
@@ -1283,25 +1288,23 @@
       const groups = new Map();
       // আগে Firebase users কালেকশনের সব লগইন করা কাস্টমার যোগ করি—অর্ডার না থাকলেও।
       allCustomers.forEach(u => {
+        if (u.uid === ADMIN_UID || (u.provider && !String(u.provider).includes('google'))) return;
         const key = 'uid:' + u.uid;
-        groups.set(key, { key, uid: u.uid, name: u.name || u.displayName || 'নাম পাওয়া যায়নি',
+        groups.set(key, { key, uid: u.uid, name: u.name || u.displayName || 'নাম পাওয়া যায়নি',
           phone: u.phone || '', email: u.email || '', photoURL: u.photoURL || u.photoUrl || '', orders: [] });
       });
-      // তারপর একই UID-এর বিদ্যমান অর্ডারগুলো যুক্ত করি।
+      // শুধু লগইন কাস্টমারের অর্ডার যুক্ত হবে; অতিথি অর্ডার "অর্ডারসমূহ"-এই থাকবে।
       allOrders.forEach(o => {
-        const key = getCustomerIdentity(o);
-        if (!groups.has(key)) groups.set(key, { key, uid: '', name: o.name || o.customerName || 'নাম পাওয়া যায়নি',
-          phone: o.phone || o.mobile || '', email: o.email || o.customerEmail || '', photoURL: '', orders: [] });
-        const c = groups.get(key);
+        const c = groups.get(getCustomerIdentity(o));
+        if (!c) return;
         c.orders.push(o);
-        if (!c.phone && (o.phone || o.mobile)) c.phone = o.phone || o.mobile;
-        if (!c.email && (o.email || o.customerEmail)) c.email = o.email || o.customerEmail;
-        if (!c.name || c.name === 'নাম পাওয়া যায়নি') c.name = o.name || o.customerName || c.name;
+        if (!c.phone) c.phone = o.phone || o.mobile || '';
       });
       const customers = [...groups.values()].sort((a,b) => b.orders.length-a.orders.length);
-      const delivered = allOrders.filter(o => o.status === 'ডেলিভারড').length;
-      const cancelled = allOrders.filter(o => o.status === 'বাতিল').length;
-      const pending = allOrders.filter(o => !['ডেলিভারড','বাতিল'].includes(o.status || 'নতুন')).length;
+      const mine = customers.flatMap(c => c.orders);
+      const delivered = mine.filter(o => o.status === 'ডেলিভারড').length;
+      const cancelled = mine.filter(o => o.status === 'বাতিল').length;
+      const pending = mine.length - delivered - cancelled;
       $('cusTotal').textContent = customers.length;
       $('cusDelivered').textContent = delivered;
       $('cusCancelled').textContent = cancelled;
@@ -1628,6 +1631,57 @@
       applySiteLink(siteUrl);
       shopPhone = $('sPhone').value.trim();
       alert('✅ ডেলিভারি চার্জ ও সেটিংস আপডেট হয়েছে!');
+    };
+
+    // ================= কুরিয়ার API সেটিংস =================
+    // নতুন কুরিয়ার যোগ করতে এই তালিকায় একটি লাইন দিলেই হবে।
+    const COURIERS = {
+      pathao: { name: 'Pathao Courier', fields: ['baseUrl','clientId','clientSecret','username','password','storeId'] },
+      steadfast: { name: 'Steadfast Courier', fields: ['baseUrl','apiKey','secretKey'] },
+      redx: { name: 'REDX', fields: ['baseUrl','accessToken','storeId'] },
+      paperfly: { name: 'Paperfly', fields: ['baseUrl','username','password','apiKey'] }
+    };
+    const FIELD_LABELS = { baseUrl:'API Base URL', clientId:'Client ID', clientSecret:'Client Secret', username:'Username', password:'Password', storeId:'Store ID', apiKey:'API Key', secretKey:'Secret Key', accessToken:'Access Token' };
+    const SECRET = ['clientSecret','password','apiKey','secretKey','accessToken'];
+    let openCourierId = '';
+
+    $('courierList').innerHTML = Object.entries(COURIERS).map(([id, c]) =>
+      `<button type="button" class="btn-sm" style="padding:12px 16px;" onclick="openCourier('${id}')">⚙️ ${c.name}</button>`).join('');
+
+    function showSection(id) {
+      document.querySelectorAll('.tab-sec').forEach(x => x.classList.add('hidden'));
+      $(id).classList.remove('hidden');
+    }
+    function closeCourier() { openCourierId = ''; showSection('deliveryTab'); }
+
+    async function openCourier(id) {
+      openCourierId = id;
+      const c = COURIERS[id];
+      $('courierTitle').textContent = '⚙️ ' + c.name + ' সেটিং';
+      $('courierForm').innerHTML = '<div class="fg full">লোড হচ্ছে...</div>';
+      showSection('courierPage');
+      let d = {};
+      try {
+        const doc = await db.collection('courier_private').doc(id).get();
+        if (doc.exists) d = doc.data();
+      } catch (err) {
+        if (openCourierId === id) $('courierForm').innerHTML = '<div class="fg full" style="color:red;">সেটিং লোড হয়নি। Firestore Rules-এ courier_private অনুমতি যোগ করুন।</div>';
+        return;
+      }
+      if (openCourierId !== id) return;
+      $('courierForm').innerHTML = c.fields.map(f => `<div class="fg full"><label>${FIELD_LABELS[f]}</label><input name="${f}" type="${SECRET.includes(f) ? 'password' : 'text'}" autocomplete="new-password" value="${esc(d[f] || '')}" /></div>`).join('')
+        + '<div class="fg full"><button type="submit" class="btn-save" style="width:max-content">💾 সেভ করুন</button></div>';
+    }
+
+    $('courierForm').onsubmit = async e => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      try {
+        await db.collection('courier_private').doc(openCourierId).set(data, { merge: true });
+        alert('✅ কুরিয়ার সেটিং সেভ হয়েছে!');
+      } catch (err) {
+        alert('সেভ হয়নি: ' + err.message);
+      }
     };
 
     function delDoc(col, id, cb) {
